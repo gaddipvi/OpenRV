@@ -49,6 +49,7 @@
 #include <TwkUtil/File.h>
 #include <fstream>
 #include <iostream>
+#include <cstdlib>  // for getenv, atof
 #include <sstream>
 #include <unzip.h>
 #include <yaml.h>
@@ -1097,6 +1098,29 @@ namespace Rv
         opts.maxbwait = settings.value("bufferWait", opts.maxbwait).toDouble();
         opts.lookback =
             settings.value("lookBehindFraction", opts.lookback).toDouble();
+        
+        // Apply environment variable overrides ONLY if preferences were not saved
+        // This allows site-wide defaults without overriding user preferences
+        if (tmplram == -1 && tmpcram == -1) {
+            // No saved cache preferences found, check for environment variables
+            if (const char* env_lram = getenv("RV_DEFAULT_LRAM_GB")) {
+                double env_val = atof(env_lram);
+                if (env_val > 0) opts.maxlram = env_val;
+            }
+            if (const char* env_cram = getenv("RV_DEFAULT_CRAM_GB")) {
+                double env_val = atof(env_cram);
+                if (env_val > 0) opts.maxcram = env_val;
+            }
+            if (const char* env_bwait = getenv("RV_DEFAULT_BWAIT_SEC")) {
+                double env_val = atof(env_bwait);
+                if (env_val > 0) opts.maxbwait = env_val;
+            }
+            if (const char* env_lookback = getenv("RV_DEFAULT_LOOKBACK_PCT")) {
+                double env_val = atof(env_lookback);
+                if (env_val >= 0 && env_val <= 100) opts.lookback = env_val;
+            }
+        }
+        
         opts.cacheOutsideRegion =
             settings.value("cacheOutsideRegion", opts.cacheOutsideRegion)
                 .toBool();

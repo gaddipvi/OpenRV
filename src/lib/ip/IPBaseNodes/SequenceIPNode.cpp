@@ -1267,32 +1267,77 @@ namespace IPCore
 
     void SequenceIPNode::lazyBuildState() const
     {
-        LockGuard guard(m_mutex);
+        // Optional non-blocking mode: if RV_SEQ_NONBLOCK is set and mutex not
+        // immediately available, skip build this call to avoid UI deadlock.
+        const bool nonblock = getenv("RV_SEQ_NONBLOCK") != nullptr;
 
         if (m_changing)
-            // we dont to do a build state in an event
-            return;
+        {
+            if (getenv("RV_SEQ_DEBUG")) cerr << "SEQ lazyBuildState early-exit: m_changing true" << endl;
+            return; // already in a change
+        }
 
-        bool needBuildState =
-            m_updateHiddenData || (m_updateEDL && m_autoEDL->front());
+        // Double-checked flags without lock (best effort); we re-check inside.
+        bool maybeNeed = m_updateHiddenData || (m_updateEDL && m_autoEDL->front());
+        if (!maybeNeed)
+        {
+            if (getenv("RV_SEQ_DEBUG")) cerr << "SEQ lazyBuildState skip: flags false" << endl;
+            return;
+        }
+
+        // Attempt lock
+        if (nonblock)
+        {
+            if (!m_mutex.try_lock())
+            {
+                if (getenv("RV_SEQ_DEBUG")) cerr << "SEQ lazyBuildState nonblock: lock busy, skip" << endl;
+                return;
+            }
+        }
+        else
+        {
+            m_mutex.lock();
+        }
+
+        // Guard unlock with scope exit
+        struct Unlocker
+        {
+            const SequenceIPNode* self;
+            ~Unlocker() { self->m_mutex.unlock(); }
+        } unlocker{this};
+
+        // Re-check need under lock
+        bool needBuildState = m_updateHiddenData || (m_updateEDL && m_autoEDL->front());
         if (!needBuildState)
+        {
+            if (getenv("RV_SEQ_DEBUG")) cerr << "SEQ lazyBuildState skip after lock: flags false" << endl;
             return;
+        }
 
+        // Prevent recursive rebuilds
+        if (m_buildDepth > 0)
+        {
+            if (getenv("RV_SEQ_DEBUG")) cerr << "SEQ lazyBuildState recursion depth=" << m_buildDepth << " skip" << endl;
+            return;
+        }
+
+        // Frame-based skip disabled (no session frame accessor here); we rely on flags & recursion only.
+
+        m_buildDepth++;
         m_changing = true;
         m_changingSignal();
 
-        if (m_updateHiddenData)
-            updateInputData();
+        if (getenv("RV_SEQ_DEBUG")) cerr << "SEQ lazyBuildState BUILD start" << endl;
 
-        //
-        //  To avoid accidentally blowing away a pre-built EDL
-        //  we should only create the default when in autoEDL mode
-        //
-        if (m_updateEDL && m_autoEDL->front())
-            createDefaultEDL();
+        if (m_updateHiddenData) updateInputData();
+        if (m_updateEDL && m_autoEDL->front()) createDefaultEDL();
 
+    m_lastStateBuildFrame++; // monotonic counter to reflect successful build occurrence
         m_changing = false;
         m_changedSignal();
+        m_buildDepth--;
+
+        if (getenv("RV_SEQ_DEBUG")) cerr << "SEQ lazyBuildState BUILD end frame=" << m_lastStateBuildFrame << endl;
     }
 
     void SequenceIPNode::propagateFlushToInputs(const FlushContext& context)

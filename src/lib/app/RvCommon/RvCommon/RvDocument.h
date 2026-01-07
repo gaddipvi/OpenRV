@@ -132,6 +132,7 @@ namespace Rv
         virtual bool receive(Notifier*, Notifier*, MessageId, MessageData*);
 
         void enableActions(bool, QMenu*);
+        void showEvent(QShowEvent* event) override;
 
     private slots:
         void menuActivated();

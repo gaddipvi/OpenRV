@@ -191,7 +191,9 @@ class: RetimeGroupEditMode : MinorMode
 
     method: convertToFPS (void; Event event, float newFPS)
     {
-        for_each (src; sourcesRendered())
+        // Cache the list to avoid issues when session is being modified
+        let sources = sourcesRendered();
+        for_each (src; sources)
         {
             set("#RVRetime.output.fps", newFPS);
         }

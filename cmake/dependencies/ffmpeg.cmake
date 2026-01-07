@@ -359,6 +359,12 @@ SET(_ffmpeg_preprocess_pkg_config_path
     $ENV{PKG_CONFIG_PATH}
 )
 LIST(APPEND _ffmpeg_preprocess_pkg_config_path "${RV_DEPS_DAVID_LIB_DIR}/pkgconfig")
+
+# Add additional pkgconfig paths from external dependencies
+GET_PROPERTY(_additional_pkg_config_paths GLOBAL PROPERTY "RV_FFMPEG_PKG_CONFIG_PATHS")
+IF(_additional_pkg_config_paths)
+  LIST(APPEND _ffmpeg_preprocess_pkg_config_path ${_additional_pkg_config_paths})
+ENDIF()
 IF(RV_TARGET_WINDOWS)
   FOREACH(
     _ffmpeg_pkg_config_path_element IN

@@ -99,6 +99,7 @@
 #endif
 #include <QtWidgets/QtWidgets>
 #include <QtGui/QtGui>
+#include <QtWebEngine/qtwebengineglobal.h>
 #include <RvCommon/RvDocument.h>
 
 // TODO_QT: Remove if everything works.
@@ -375,6 +376,12 @@ int utf8Main(int argc, char* argv[])
     // Prevent crash at startup when multithreaded upload is enabled
     // (RV Preferences/Rendering/Multithread GPU Upload)
     QApplication::setAttribute(Qt::AA_DontCheckOpenGLContextThreadAffinity);
+    
+    // Disable high DPI scaling which can cause crashes with multiple monitors
+    QApplication::setAttribute(Qt::AA_DisableHighDpiScaling);
+    
+    // Share OpenGL contexts between screens
+    QApplication::setAttribute(Qt::AA_ShareOpenGLContexts);
 
     TwkUtil::MemPool::initialize();
 
@@ -615,6 +622,10 @@ int utf8Main(int argc, char* argv[])
     //
 
     QApplication* app = new QApplication(argc, argv);
+
+    // Initialize QtWebEngine for the Help/Doc Browser
+    // This must be called after QApplication but before creating any QWebEngineView
+    QtWebEngine::initialize();
 
     QTranslator* translator = new QTranslator();
     QLocale locale = QLocale(getenv("ORIGINALLOCAL"));

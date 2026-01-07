@@ -200,25 +200,8 @@ namespace Rv
         m_glView->setFocus(Qt::OtherFocusReason);
         // qApp->installEventFilter(m_glView);
 
-        // #ifdef PLATFORM_DARWIN
-        //  Under macOS, for Qt6/QOpenGLWidget port,
-        //  the initial display shows incorrect pixel
-        //  scaling due to some sort of effect related
-        //  to high-dpi on mac, until the main view is
-        //  resized by the user. This is a workaround
-        //  on macOS to force this resize;
-        //  Also enabling this on other platforms which
-        //  may have HDPI display with pixel doubling
-        //  enabled.
-        QTimer::singleShot(0, this,
-                           [this]()
-                           {
-                               QSize currentSize = size();
-                               resize(currentSize.width() + 1,
-                                      currentSize.height());
-                               resize(currentSize);
-                           });
-        // #endif
+        // Deferred high-DPI nudge moved to showEvent to avoid triggering
+        // QWidgetAnimator / QVariantAnimation during construction on all platforms.
 
         m_resetPolicyTimer = new QTimer(this);
         m_resetPolicyTimer->setSingleShot(true);
@@ -263,6 +246,27 @@ namespace Rv
         {
             Qt::WindowFlags flags = windowFlags();
             setWindowFlags(flags | Qt::FramelessWindowHint);
+        }
+    }
+
+    void RvDocument::showEvent(QShowEvent* event)
+    {
+        QMainWindow::showEvent(event);
+        static bool didStartupResize = false;
+        if (!didStartupResize)
+        {
+            didStartupResize = true;
+            if (m_startupResize)
+            {
+                QSize currentSize = size();
+                resize(currentSize.width() + 1, currentSize.height());
+                resize(currentSize); // restore original
+            }
+            // Disable dock animations unless explicitly enabled
+            if (!getenv("RV_ENABLE_DOCK_ANIMATIONS"))
+            {
+                setDockOptions(dockOptions() & ~QMainWindow::AnimatedDocks);
+            }
         }
     }
 

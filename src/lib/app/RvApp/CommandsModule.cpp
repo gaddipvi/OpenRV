@@ -533,9 +533,7 @@ namespace Rv
     NODE_IMPLEMENTATION(exportCurrentFrame, void)
     {
         StringType::String* name = NODE_ARG_OBJECT(0, StringType::String);
-        Session* s = Session::currentSession();
-        ImageRenderer* renderer = s->renderer();
-        const TwkGLF::GLVideoDevice* d = renderer->controlDevice().glDevice;
+        RvSession* s = RvSession::currentRvSession();
 
         if (!name)
             throwBadArgumentException(NODE_THIS, NODE_THREAD, "nil filename");
@@ -544,31 +542,36 @@ namespace Rv
         if (extension(filename) == "")
             filename += ".tif";
 
-        TwkApp::VideoDevice::Margins m = s->eventVideoDevice()->margins();
+        // Get the current rendered framebuffer from the session
+        const TwkFB::FrameBuffer* fb = s->currentFB();
+        
+        if (!fb)
+            throwBadArgumentException(NODE_THIS, NODE_THREAD, "no current frame available");
 
-        TwkFB::FrameBuffer* fb = new TwkFB::FrameBuffer(
-            d->width() - m.left - m.right, d->height() - m.bottom - m.top, 4,
-            TwkFB::FrameBuffer::UCHAR);
-
-        const ImageRenderer::GLFBO* fbo =
-            renderer->newOutputOnlyImageFBO(GL_RGBA8)->fbo();
-        renderer->render(s->currentFrame(), s->displayImage());
-
-        glFinish();
-
-        glReadPixels(m.left, m.bottom, d->width() - m.left - m.right,
-                     d->height() - m.bottom - m.top, GL_RGBA, GL_UNSIGNED_BYTE,
-                     fb->pixels<unsigned char>());
-
-        glFinish();
-
-        fbo->unbind();
-        renderer->releaseImageFBO(fbo);
-
+        // Convert if necessary (handle packed pixel formats)
+        const TwkFB::FrameBuffer* outfb = fb;
+        if (fb->dataType() >= TwkFB::FrameBuffer::PACKED_R10_G10_B10_X2)
+        {
+            outfb = convertToLinearRGB709(fb);
+        }
+        
         TwkFB::FrameBufferIO::WriteRequest request;
         TwkFB::FrameBufferIO::ConstFrameBufferVector fbs(1);
-        fbs.front() = fb;
-        TwkFB::GenericIO::writeImages(fbs, filename, request);
+        fbs.front() = outfb;
+        
+        try
+        {
+            TwkFB::GenericIO::writeImages(fbs, filename, request);
+        }
+        catch (...)
+        {
+            if (fb != outfb)
+                delete outfb;
+            throw;
+        }
+        
+        if (fb != outfb)
+            delete outfb;
     }
 
     NODE_IMPLEMENTATION(newImageSource, Pointer)

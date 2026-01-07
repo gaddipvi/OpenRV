@@ -617,7 +617,13 @@ class: Wipe : MinorMode
             glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 
             glBegin(GL_LINE_LOOP);
-            for_each (c; _corners) glVertex(c);
+            // Make a defensive copy of corners array
+            Vec2[] cornersCopy;
+            if (_corners neq nil)
+            {
+                for_each (c; _corners) cornersCopy.push_back(c);
+            }
+            for_each (c; cornersCopy) glVertex(c);
             glEnd();
 
             if (!_editing)
@@ -691,8 +697,9 @@ class: Wipe : MinorMode
                     int eye = 0, grab = 0;
 
                     let index = 0;
+                    let images = renderedImages();
 
-                    for_each (r; renderedImages())
+                    for_each (r; images)
                     {
                         let val = tagValue(r.tags, "wipe_name");
 

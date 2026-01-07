@@ -1,0 +1,47 @@
+package: Flow Production Tracking Integration
+author: Autodesk, Inc.
+organization: Autodesk, Inc.
+version: 1.0
+requires: ''
+rv: 3.12.15
+openrv: 3.0.0
+optional: true
+
+modes: 
+  - file: shotgrid_integration.py
+    menu: 'Tools/Flow Production Tracking'
+    shortcut: ''
+    event: ''
+    load: delay
+
+description: |
+    <p>
+    Flow Production Tracking (formerly ShotGrid) integration for OpenRV.
+    
+    This package provides integration with Autodesk Flow Production Tracking,
+    enabling seamless workflows between your production tracking system and OpenRV.
+    </p>
+    
+    <h3>Features:</h3>
+    <ul>
+    <li>Connect to Flow Production Tracking server</li>
+    <li>Browse and load media from Flow Production Tracking</li>
+    <li>Upload review versions directly from OpenRV</li>
+    <li>Submit review notes and annotations</li>
+    <li>Integration with Flow Production Tracking Toolkit (tk-rv)</li>
+    </ul>
+    
+    <h3>Configuration:</h3>
+    <p>
+    To configure this package, you will need:
+    <ul>
+    <li>Flow Production Tracking server URL</li>
+    <li>API credentials (script name and key)</li>
+    <li>Optionally, Toolkit configuration for advanced features</li>
+    </ul>
+    </p>
+    
+    <p>
+    For more information, visit:
+    <a href="https://help.autodesk.com/view/SGSUB/ENU/">Flow Production Tracking Documentation</a>
+    </p>

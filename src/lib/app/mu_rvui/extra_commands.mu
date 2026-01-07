@@ -50,8 +50,9 @@ module: commands
     \: sourcesRendered (RenderedSourceInfo[];)
     {
         RenderedImageInfo[] array;
+        let images = renderedImages();
 
-        for_each (i; renderedImages())
+        for_each (i; images)
         {
             if (sourceMatchRE.match(i.name) && !switchMatchRE.match(i.name)) array.push_back(i);
         }
@@ -1129,8 +1130,9 @@ module: commands
         if (state.pixelInfo neq nil && !state.pixelInfo.empty())
         {
             PixelImageInfo info = state.pixelInfo.front();
+            let images = renderedImages();
 
-            for_each (ri; renderedImages())
+            for_each (ri; images)
             {
                 if (ri.name == info.name)
                 {

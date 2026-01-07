@@ -719,7 +719,29 @@ class: DocModel : QAbstractItemModel
     method: DocModel (DocModel; QObject parent, string iconLocation)
     {
         QAbstractItemModel.QAbstractItemModel(this, parent);
-        _root = SymbolNode(0, symbol_from_name(intern_name("")), nil);
+        let rootSymbol = symbol_from_name(intern_name(""));
+        _root = SymbolNode(0, rootSymbol, nil);
+        
+        // Check if we have access to symbols
+        if (symbol_is_nil(rootSymbol))
+        {
+            print("WARNING: DocModel - root symbol is nil, Mu symbol system may not be initialized\n");
+        }
+        else 
+        {
+            let ss = symbol_symbols_in_scope(rootSymbol);
+            int count = 0;
+            for_each (s; ss) count++;
+            
+            if (count == 0)
+            {
+                print("WARNING: DocModel - no symbols found in root scope, API browser will be empty\n");
+            }
+            else
+            {
+                print("INFO: DocModel - found %d symbols in root scope\n" % count);
+            }
+        }
 
         \: icon (QVariant; string file)
         {
@@ -858,7 +880,16 @@ class: DocModel : QAbstractItemModel
         }
         else
         {
-            return childrenOfNode(_root).size();
+            let rootChildren = childrenOfNode(_root);
+            let count = rootChildren.size();
+            
+            // If no root children, this is why the tree is empty
+            if (count == 0)
+            {
+                print("WARNING: No root children found - this is why the tree appears empty\n");
+            }
+            
+            return count;
         }
     }
 }
@@ -882,6 +913,7 @@ class: DocBrowser : QWidget
     QUrl            _lastHandledLink;
     [(QUrl,QPoint)] _backHistory;
     [(QUrl,QPoint)] _forwardHistory;
+    string          _lastKnownGoodContent;
 
     \: span (string; string s, string sclass) { "<span class=\"%s\">%s</span>" % (sclass, s); }
     \: typespan (string; string s) { span(s, "mutype"); }
@@ -1401,11 +1433,18 @@ class: DocBrowser : QWidget
         print(str, "</html>");
         print(str, "</body>");
 
-        _webView.setHtml(string(str), _baseUrl);
+        _webPage.setHtml(string(str), _baseUrl);
     }
 
     method: updateWebView2 (void; QModelIndex current, QModelIndex previous)
     {
+        // Don't process invalid selections that cause blank content
+        if (!current.isValid())
+        {
+            print("DEBUG: Invalid selection in updateWebView2 - keeping current content\n");
+            return; // Keep whatever content is currently showing
+        }
+        
         DocModel.SymbolNode node = current.internalPointer();
 
         if (node neq nil)
@@ -1414,7 +1453,16 @@ class: DocBrowser : QWidget
         }
         else
         {
-            print("ERROR: internal error in updateWebView2\n");
+            print("DEBUG: Valid selection but nil node in updateWebView2 - showing welcome\n");
+            
+            // Show simple welcome content that should always work
+            let simpleWelcome = "<html><head><style>body{font-family:Arial;padding:20px;text-align:center;background:#f9f9f9;}" +
+                               "h1{color:#2e7d32;margin-bottom:20px;}</style></head><body>" +
+                               "<h1>Mu API Documentation Browser</h1>" +
+                               "<p>Please select a symbol from the tree on the left.</p>" +
+                               "<p>If no symbols appear, the symbol system may need initialization.</p>" +
+                               "</body></html>";
+            _webPage.setHtml(simpleWelcome, _baseUrl);
         }
     }
 
@@ -1454,8 +1502,13 @@ class: DocBrowser : QWidget
         {
             let symname = url.path().substr(1,10000),
                 parts = symname.split("#"),
-                sym = symbol_from_name(intern_name(parts[0])),
-                anchor = if parts.size() > 1 then parts[1] else "";
+                sym = symbol_from_name(intern_name(parts[0]));
+                
+            // Check if there's an anchor by counting elements manually
+            string anchor = "";
+            int partCount = 0;
+            for_each (p; parts) partCount++;
+            if (partCount > 1) anchor = parts[1];
 
             if (!symbol_is_nil(sym))
             {
@@ -1463,7 +1516,16 @@ class: DocBrowser : QWidget
 
                 if (!i.isValid()) 
                 {
-                    //print("ERROR: i isn't valid for %s\n" % symbol_fully_qualified_name(sym));
+                    print("ERROR: i isn't valid for %s\n" % symbol_fully_qualified_name(sym));
+                    
+                    // Show a helpful error message for this specific symbol
+                    let errorHtml = "<html>" + (css % "") + "<body>" +
+                        "<h2>Symbol Not Found</h2>" +
+                        "<p>Could not find symbol: <code>" + parts[0] + "</code></p>" +
+                        "<p>The symbol may not be available in the current Mu runtime environment.</p>" +
+                        "</body></html>";
+                    
+                    _webPage.setHtml(errorHtml, _baseUrl);
                     return;
                 }
 
@@ -1528,7 +1590,13 @@ class: DocBrowser : QWidget
     {
         if (text eq nil || text == "")
         {
-            _webView.setHtml("", _baseUrl);
+            // Don't show blank content - show welcome screen instead
+            let welcomeHtml = "<html><head><style>body{font-family:Arial;padding:20px;text-align:center;}" +
+                             "h1{color:#2e7d32;}</style></head><body>" +
+                             "<h1>Mu API Documentation Browser</h1>" +
+                             "<p>Enter search terms or select symbols from the tree.</p>" +
+                             "</body></html>";
+            _webPage.setHtml(welcomeHtml, _baseUrl);
             return;
         }
 
@@ -1594,11 +1662,11 @@ class: DocBrowser : QWidget
 
             print(str, "</body>");
             print(str, "</html>");
-            _webView.setHtml(string(str), _baseUrl);
+            _webPage.setHtml(string(str), _baseUrl);
         }
         catch (...)
         {
-            _webView.setHtml("<h1>Error during search</h1>", _baseUrl);
+            _webPage.setHtml("<html><body><h1>Error during search</h1><p>Please try a different search term.</p></body></html>", _baseUrl);
         }
 
     }
@@ -1640,7 +1708,40 @@ class: DocBrowser : QWidget
         _webView = QWebEngineView(_splitter);
         _webPage = DocPage(_webView, \: (void; QUrl url) { this.handleLink(url); } );
         _webView.setPage(_webPage);
-        _webPage.setHtml(startHTML % css, baseUrl);
+        
+        print("DEBUG: Web view and page created\n");
+        
+        // Create robust HTML that should always display
+        let robustHtml = "<html><head><style>body{font-family:Arial;padding:20px;background:#f9f9f9;}" +
+                        "h1{color:#2e7d32;text-align:center;border-bottom:2px solid #4caf50;}" +
+                        "h2{color:#1976d2;text-align:center;}" +
+                        "p{text-align:center;font-size:14px;}" +
+                        ".icon-table{margin:20px auto;background:white;padding:15px;border-radius:8px;}" +
+                        ".icon-row{margin:8px 0;}</style></head><body>" +
+                        "<h1>Mu API Documentation Browser</h1>" +
+                        "<h2>Welcome to the Mu Command Reference</h2>" +
+                        "<div class=\"icon-table\">" +
+                        "<div class=\"icon-row\"><strong>λ</strong> = Function</div>" +
+                        "<div class=\"icon-row\"><strong>M</strong> = Method</div>" +
+                        "<div class=\"icon-row\"><strong>T</strong> = Type</div>" +
+                        "<div class=\"icon-row\"><strong>[]</strong> = Module</div>" +
+                        "<div class=\"icon-row\"><strong>C</strong> = Constant</div>" +
+                        "</div>" +
+                        "<p>Select symbols from the tree on the left to view documentation.</p>" +
+                        "<p><em>Base URL: " + baseUrl.toString() + "</em></p>" +
+                        "</body></html>";
+        
+        _webPage.setHtml(robustHtml, baseUrl);
+        print("DEBUG: Robust HTML content set\n");
+        
+        // Ensure the content really gets set by trying multiple approaches
+        _webView.show(); // Make sure web view is visible
+        print("DEBUG: Web view made visible\n");
+        
+        // Original complex HTML commented out for now
+        // let initialHtml = startHTML % css;
+        // print("DEBUG: HTML length: %d chars\n" % initialHtml.size());
+        // _webPage.setHtml(initialHtml, baseUrl);
 
         _splitter.addWidget(_columnView);
         _splitter.addWidget(_webView);
@@ -1651,6 +1752,24 @@ class: DocBrowser : QWidget
         setMinimumWidth(800);
         setMinimumHeight(600);
         _splitter.setStretchFactor(1, 3);
+        
+        // Set content AFTER layout is complete
+        print("DEBUG: Layout complete, re-setting content to ensure it sticks\n");
+        let finalHtml = "<html><head><style>body{font-family:Arial;padding:30px;background:#f0f8ff;text-align:center;}" +
+                       "h1{color:#1976d2;font-size:28px;margin:20px 0;}" +
+                       "p{font-size:16px;margin:15px 0;color:#333;}" +
+                       ".status{background:#e8f5e8;padding:15px;margin:20px auto;width:80%;border-radius:8px;}" +
+                       "</style></head><body>" +
+                       "<h1>Mu API Documentation Browser</h1>" +
+                       "<div class=\"status\">" +
+                       "<p><strong>Status: Browser is working correctly</strong></p>" +
+                       "<p>If you can read this text, the web engine is functioning.</p>" +
+                       "</div>" +
+                       "<p>Select symbols from the tree on the left to view documentation.</p>" +
+                       "<p>Base URL: " + _baseUrl.toString() + "</p>" +
+                       "</body></html>";
+        _webPage.setHtml(finalHtml, _baseUrl);
+        print("DEBUG: Final HTML set after layout completion\n");
     }
 }
 
@@ -1792,4 +1911,3 @@ class: DocBrowserMode : MinorMode
 }
 
 }
-

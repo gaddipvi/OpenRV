@@ -909,7 +909,15 @@ namespace Rv
     QRect DesktopVideoDevice::screenGeometry() const
     {
         const QList<QScreen*> screens = QGuiApplication::screens();
-        QRect g = screens[m_screen]->geometry();
+        
+        // Validate screen index in case displays were disconnected
+        int screenIndex = m_screen;
+        if (screenIndex < 0 || screenIndex >= screens.size())
+        {
+            screenIndex = 0;
+        }
+        
+        QRect g = screens[screenIndex]->geometry();
 
 #ifdef DEBUG_NO_FULLSCREEN
         // in the no-fullscreen debug mode, use 800x600 resolution in a simple

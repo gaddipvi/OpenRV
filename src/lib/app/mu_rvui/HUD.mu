@@ -223,7 +223,8 @@ class: ImageInfo : Widget
                 attrs.push_back(("DisplayChannels", dchans));
 
                 RenderedSourceInfo rinfo = nil;
-                for_each (rsrc; sourcesRendered())
+                let sources = sourcesRendered();
+                for_each (rsrc; sources)
                 {
                     if (rsrc.name == iname) { rinfo = rsrc; break; }
                 }
@@ -925,7 +926,8 @@ class: SourceDetails : Widget
 
         if (pinfo neq nil && !pinfo.empty())
         {
-            for_each (ri; renderedImages())
+            let images = renderedImages();
+            for_each (ri; images)
             {
                 if (ri.name == pinfo.front().name)
                 {

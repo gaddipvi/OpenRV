@@ -89,7 +89,9 @@ class: TransformManip : MinorMode
 
     method: activeImageIndex (int;)
     {
-        for_each (i; renderedImages())
+        // Cache the list to avoid issues when session is being modified
+        let images = renderedImages();
+        for_each (i; images)
         {
             let v = tagValue(i.tags, "tmanip_state");
             if (v neq nil && v != "") return i.index;
@@ -425,8 +427,12 @@ class: TransformManip : MinorMode
 
         try
         {
-            let corners = imageGeometryByIndex(index),
-                gc = computeGC(corners);
+            let corners = imageGeometryByIndex(index);
+            
+            // Validate corners before proceeding
+            if (corners eq nil || corners.size() != 4) return;
+            
+            let gc = computeGC(corners);
 
             _gc = gc;
             glEnable(GL_BLEND);
@@ -465,7 +471,10 @@ class: TransformManip : MinorMode
 
             glColor(Color(1,1,1,.5));
             glBegin(GL_LINE_LOOP);
-            for_each (c; corners) glVertex(c);
+            // Make a defensive copy of corners array
+            Vec2[] cornersCopy;
+            for_each (c; corners) cornersCopy.push_back(c);
+            for_each (c; cornersCopy) glVertex(c);
             glEnd();
 
             glColor(Color(0,0,0,.5));

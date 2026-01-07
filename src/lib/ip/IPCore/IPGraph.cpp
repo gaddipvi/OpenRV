@@ -2923,21 +2923,71 @@ IPGraph::findNodesByAbstractPath(int frame,
         if (m_audioThreading == false)
             return;
 
+        // Diagnostics: hypothesis of deadlock during clip deletion
+        // If RV_AUDIO_DEBUG is set, emit state transitions. The suspected
+        // lock inversion pattern is audioConfigure(): lockAudioFill->lockInternal
+        // then audioCache.lock versus flushAudioCache(): audioCache.lock then
+        // lockAudioInternal. Combined with finishAudioThread waiting on
+        // audio thread which may hold audioInternal while main thread holds
+        // audioCache we can wedge. Instrumentation helps confirm ordering.
+        if (getenv("RV_AUDIO_DEBUG"))
+        {
+            cerr << "AUD[main] finishAudioThread ENTER inFinish=" << m_inFinishAudioThread
+                 << " inAudioConfig=" << m_inAudioConfig
+                 << " stopFlag=" << m_audioThreadStop
+                 << endl;
+        }
+
         lockAudioInternal();
         m_inFinishAudioThread = true;
         m_audioThreadStop = true;
         unlockAudioInternal();
+        // Diagnostic / safety: prevent indefinite wait if audio thread is
+        // blocked inside audioFillBuffer during interactive edits.
+        // RV_AUDIO_FINISH_TIMEOUT (milliseconds) can override default.
+        int timeoutMS = 300; // default 3s
+        if (const char* env = getenv("RV_AUDIO_FINISH_TIMEOUT"))
+        {
+            int v = atoi(env);
+            if (v > 0) timeoutMS = v;
+        }
 
-        m_audioThreadGroup.control_wait();
+        bool finished = m_audioThreadGroup.control_wait(true, timeoutMS / 1000.0);
+        if (!finished)
+        {
+            // Timed out waiting; attempt to awaken all workers (no-op if none)
+            // and log diagnostic state. This avoids UI lockup.
+            //if (Application::debug())
+            //{
+            //    cerr << "WARNING: finishAudioThread timeout after " << timeoutMS
+            //         << "ms; forcing audio thread release." << endl;
+            //}
+            m_audioThreadGroup.awaken_all_workers();
+            if (getenv("RV_AUDIO_DEBUG"))
+            {
+                cerr << "AUD[main] finishAudioThread TIMEOUT after " << timeoutMS
+                     << "ms; forced awaken_all_workers" << endl;
+            }
+        }
 
         lockAudioInternal();
         m_inFinishAudioThread = false;
         unlockAudioInternal();
+
+        if (getenv("RV_AUDIO_DEBUG"))
+        {
+            cerr << "AUD[main] finishAudioThread EXIT finished=" << finished
+                 << " stopFlag=" << m_audioThreadStop
+                 << " inAudioConfig=" << m_inAudioConfig
+                 << endl;
+        }
     }
 
     void IPGraph::flushAudioCache()
     {
+        if (getenv("RV_AUDIO_DEBUG")) cerr << "AUD[main] flushAudioCache BEGIN" << endl;
         m_audioCache.lock();
+        if (getenv("RV_AUDIO_DEBUG")) cerr << "AUD[main] flushAudioCache cacheLocked" << endl;
         m_audioCache.clear();
         lockAudioInternal();
         SampleTime t = m_lastFillSample;
@@ -2945,7 +2995,9 @@ IPGraph::findNodesByAbstractPath(int frame,
         m_currentAudioSample =
             t + m_audioCache.packetSize() - (t % m_audioCache.packetSize());
         unlockAudioInternal();
+        if (getenv("RV_AUDIO_DEBUG")) cerr << "AUD[main] flushAudioCache internalUnlocked" << endl;
         m_audioCache.unlock();
+        if (getenv("RV_AUDIO_DEBUG")) cerr << "AUD[main] flushAudioCache END mode=" << (int)m_audioCacheMode << " hasAudio=" << hasAudio() << endl;
 
         if (m_audioCacheMode == GreedyCache)
             maybeDispatchAudioThread();

@@ -291,10 +291,13 @@ namespace Rv
         licarg = 0;
         maxvram = 64.0; // should be determined at start up
         totalcram = 0.2 * (double(usableMemory) / 1024.0 / 1024.0 / 1024.0);
-        maxcram = 1.0;   // 1 GB
-        maxlram = 1.0;   // 1 GB
-        maxbwait = 5.0;  // seconds
-        lookback = 25.0; // percent
+        
+        // Default cache settings - modify these to change site-wide defaults
+        // Users can override via Preferences dialog or command-line arguments
+        maxcram = 1.0;   // Region cache in GB (default: 1 GB)
+        maxlram = 1.0;   // Look-ahead cache in GB (default: 1 GB)
+        maxbwait = 5.0;  // Max buffer wait in seconds (default: 5.0)
+        lookback = 25.0; // Lookback percentage (default: 25%)
         readerThreads =
             (numLogicalCPUs > 4) ? std::min(numLogicalCPUs / 4, 4) : 1;
         workItemThreads =

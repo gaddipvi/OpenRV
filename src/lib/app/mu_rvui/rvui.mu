@@ -563,8 +563,9 @@ global Configuration globalConfig =
    if (state.pixelInfo neq nil && !state.pixelInfo.empty())
    {
        PixelImageInfo info = state.pixelInfo.front();
+       let images = renderedImages();
 
-       for_each (ri; renderedImages())
+       for_each (ri; images)
        {
            if (ri.name == info.name)
            {
@@ -630,8 +631,9 @@ global Configuration globalConfig =
     if (state.pixelInfo neq nil && !state.pixelInfo.empty())
     {
         PixelImageInfo info = state.pixelInfo.front();
+        let images = renderedImages();
 
-        for_each (ri; renderedImages())
+        for_each (ri; images)
         {
             if (ri.name == info.name)
             {

@@ -847,13 +847,20 @@ namespace Rv
         //  same relative position on the correct screen.
         //
         {
-            QRect rnew = QGuiApplication::screens().at(screen)->geometry();
-            QRect rold = QGuiApplication::screens().at(oldScreen)->geometry();
+            QList<QScreen*> currentScreens = QGuiApplication::screens();
+            
+            // Validate screen indices to prevent crashes with display changes
+            if (screen >= 0 && screen < currentScreens.size() && 
+                oldScreen >= 0 && oldScreen < currentScreens.size())
+            {
+                QRect rnew = currentScreens.at(screen)->geometry();
+                QRect rold = currentScreens.at(oldScreen)->geometry();
 
-            int xoff = oldX - rold.x();
-            int yoff = oldY - rold.y();
+                int xoff = oldX - rold.x();
+                int yoff = oldY - rold.y();
 
-            doc->move(rnew.x() + xoff, rnew.y() + yoff);
+                doc->move(rnew.x() + xoff, rnew.y() + yoff);
+            }
         }
 
         if (opts.fullscreen && !doc->isFullScreen())

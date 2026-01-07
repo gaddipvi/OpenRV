@@ -112,12 +112,21 @@ operator: & (Glyph; Glyph a, Glyph b)
     let a0 = start * pi * 2.0,
         a1 = end * pi * 2.0;
 
+    // Validate parameters to prevent infinite loops
+    if (ainc <= 0.0 || a0 >= a1 || w <= 0.0) return;
+    
+    // Add maximum iteration safety limit
+    let maxIterations = int((a1 - a0) / ainc) + 2;
+    if (maxIterations <= 0 || maxIterations > 10000) return;
+
     glBegin(if outline then GL_LINE_STRIP else GL_TRIANGLE_FAN);
     if (!outline) glVertex(x, y);
 
-    for (float a = a0; a < a1; a+= ainc)
+    int iteration = 0;
+    for (float a = a0; a < a1 && iteration < maxIterations; a+= ainc)
     {
         glVertex(sin(a) * w + x, cos(a) * w + y);
+        iteration++;
     }
 
     glVertex(sin(a1) * w + x, cos(a1) * w + y);

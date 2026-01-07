@@ -44,10 +44,31 @@ endif
 #setenv PA_ALSA_EXCLUDE_DMIX_DEFAULT 1
 
 #
+#   Fix for "PulseAudioService: Connection Failure: Internal error" crashes
+#   This disables Qt's PulseAudio service which conflicts with OpenRV's audio
+#   OpenRV uses its own ALSA-based audio, not Qt multimedia
+#
+if (! $?QT_LOGGING_RULES) then
+    setenv QT_LOGGING_RULES "qt.qpa.plugin=false;*.debug=false"
+endif
+
+#
 #   For unknown reasons, LANG causes problems when set to
 #   interesting values (like fr_FR.UTF-8).
 #
 unsetenv LANG
+
+#
+#   QtWebEngine workaround: Disable GPU and sandbox for web engine rendering
+#   This fixes the "GPU process isn't usable" error in the Help browser
+#
+if (! $?QTWEBENGINE_DISABLE_SANDBOX) then
+    setenv QTWEBENGINE_DISABLE_SANDBOX 1
+endif
+
+if (! $?QTWEBENGINE_CHROMIUM_FLAGS) then
+    setenv QTWEBENGINE_CHROMIUM_FLAGS "--disable-gpu --no-sandbox --disable-software-rasterizer --in-process-gpu"
+endif
 
 if (! $?RV_HOME) then
     set canonicalName = "`readlink -f $0`"

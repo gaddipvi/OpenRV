@@ -200,10 +200,15 @@ class: MotionScope : Widget
 
     method: updateSourceFrameMapping (void; )
     {
+        // Cache in/out points to avoid issues if they change during iteration
         let in = inPoint(),
             out = outPoint();
         deb ("rebuilding frame map (%s to %s) ..." % (in, out));
         _frameMap.clear();
+        
+        // Validate range before looping
+        if (in > out) return;
+        
         for (int f = in; f <= out; ++f)
         {
             _frameMap.push_back(sourceFrame(f));
@@ -1486,7 +1491,9 @@ class: MotionScope : Widget
             //  Draw marked frames/frame numbers
             //
             int start = fs;
-            for_each (mf; markedFrames())
+            // Cache marked frames to avoid issues if session changes during iteration
+            let marks = markedFrames();
+            for_each (mf; marks)
             {
                 //  draw unmarked frames
                 for (int pf = start; pf < mf; ++pf)

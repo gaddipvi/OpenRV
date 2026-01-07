@@ -160,6 +160,10 @@ namespace IPCore
 
         // m_changing is true when the state is changing.
         mutable bool m_changing{false};
+    // Recursion depth counter for lazyBuildState to prevent nested rebuilds
+    mutable int m_buildDepth{0};
+    // Frame number when last successful build occurred (for skipping repeats)
+    mutable int m_lastStateBuildFrame{-1};
     };
 
 } // namespace IPCore
